@@ -1,0 +1,262 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>머니로그</title>
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+  <div class="app-shell">
+    <!-- PC 좌측 사이드바 / 모바일 하단 탭바 -->
+    <nav class="side-nav">
+      <div class="brand">
+        <h1>머니로그</h1>
+        <span id="syncStatus" class="sync-badge">연결 중...</span>
+      </div>
+      <div class="nav-list">
+        <button class="nav-btn active" data-target="page-home">홈</button>
+        <button class="nav-btn" data-target="page-income">오늘수입</button>
+        <button class="nav-btn" data-target="page-expense">오늘지출</button>
+        <button class="nav-btn" data-target="page-asset">현자산</button>
+        <button class="nav-btn" data-target="page-portfolio">포트폴리오</button>
+        <button class="nav-btn" data-target="page-settings">설정</button>
+      </div>
+    </nav>
+
+    <!-- 모바일 전용 상단 헤더 -->
+    <header class="mobile-header">
+      <h1>머니로그</h1>
+      <span id="syncStatusMobile" class="sync-badge">연결 중...</span>
+    </header>
+
+    <main class="container">
+      <!-- 1. 홈 -->
+      <section id="page-home" class="page active">
+        <div class="card">
+          <div class="date-row">
+            <div>
+              <h2 id="homeDate">--월 --일 (--)</h2>
+              <p class="sub-text" id="lastUpdated">마지막 수정: 아직 없음</p>
+            </div>
+            <span class="tag">TODAY</span>
+          </div>
+          <div class="summary-grid">
+            <div class="summary-box">
+              <span class="label">오늘 수입</span>
+              <strong id="homeIncome" class="text-income">0원</strong>
+            </div>
+            <div class="summary-box">
+              <span class="label">오늘 지출</span>
+              <strong id="homeExpense" class="text-expense">0원</strong>
+            </div>
+          </div>
+        </div>
+
+        <div class="card">
+          <h3>오늘의 저축 미션 (어제 기준)</h3>
+          <p class="sub-text" id="savingFormulaDesc">
+            (연간 남은 저축액 ÷ 2027년 남은 일수)
+          </p>
+          <div class="mission-row">
+            <div>
+              <span class="label">오늘 저축해야 할 금액</span>
+              <div id="todaySavingTarget" class="big-number">0원</div>
+            </div>
+            <div class="right">
+              <span class="label">현재 누적 저축액</span>
+              <div id="totalSavedDisplay" class="mid-number">0원</div>
+            </div>
+          </div>
+          <div class="progress-wrap">
+            <div id="yearlyProgressBar" class="progress-bar"></div>
+          </div>
+          <p class="sub-text" id="yearlyProgressText">연간 목표 대비 0%</p>
+        </div>
+
+        <div class="card">
+          <h3>이번 달 목표 저축 금액</h3>
+          <div class="mission-row">
+            <strong id="monthlySavingGoal" class="mid-number">0원</strong>
+            <span id="monthlySavedCurrent" class="sub-text">이번 달 달성: 0원</span>
+          </div>
+        </div>
+      </section>
+
+      <!-- 2. 오늘수입 -->
+      <section id="page-income" class="page">
+        <div class="card">
+          <div class="section-head">
+            <h2>오늘수입</h2>
+            <strong id="incomeTotal" class="text-income">0원</strong>
+          </div>
+          <form id="incomeForm" class="entry-form">
+            <div class="row">
+              <input type="number" id="incomeAmount" placeholder="금액 (원)" required min="1" />
+              <input type="text" id="incomeMemo" placeholder="내용 (예: 알바비, 부수입)" required />
+            </div>
+            <div class="row">
+              <select id="incomeCatMajor"></select>
+              <select id="incomeCatMid"></select>
+              <select id="incomeCatMinor"></select>
+            </div>
+            <div class="row time-row">
+              <label class="checkbox-label">
+                <input type="checkbox" id="incomeAutoTime" checked /> 현재 시간 자동
+              </label>
+              <input type="time" id="incomeManualTime" disabled />
+            </div>
+            <button type="submit" class="btn btn-income">수입 추가</button>
+          </form>
+        </div>
+        <div class="card">
+          <h3>오늘 수입 내역</h3>
+          <ul id="incomeList" class="entry-list"></ul>
+        </div>
+      </section>
+
+      <!-- 3. 오늘지출 -->
+      <section id="page-expense" class="page">
+        <div class="card">
+          <div class="section-head">
+            <h2>오늘지출</h2>
+            <strong id="expenseTotal" class="text-expense">0원</strong>
+          </div>
+          <form id="expenseForm" class="entry-form">
+            <div class="row">
+              <input type="number" id="expenseAmount" placeholder="금액 (원)" required min="1" />
+              <input type="text" id="expenseMemo" placeholder="내용 (예: 식비, 교통비)" required />
+            </div>
+            <div class="row">
+              <select id="expenseCatMajor"></select>
+              <select id="expenseCatMid"></select>
+              <select id="expenseCatMinor"></select>
+            </div>
+            <div class="row time-row">
+              <label class="checkbox-label">
+                <input type="checkbox" id="expenseAutoTime" checked /> 현재 시간 자동
+              </label>
+              <input type="time" id="expenseManualTime" disabled />
+            </div>
+            <button type="submit" class="btn btn-expense">지출 추가</button>
+          </form>
+        </div>
+        <div class="card">
+          <h3>오늘 지출 내역</h3>
+          <ul id="expenseList" class="entry-list"></ul>
+        </div>
+      </section>
+
+      <!-- 4. 현자산 -->
+      <section id="page-asset" class="page">
+        <div class="card">
+          <h2>현자산</h2>
+          <p class="sub-text" id="assetBaseDateDesc">시작액은 설정에 입력된 자산을 기준으로 전월 말일까지 자동 계산됩니다.</p>
+          <div class="summary-grid asset-summary-grid">
+            <div class="summary-box">
+              <span class="label" id="prevMonthEndLabel">시작액 (전월 말일 기준)</span>
+              <strong id="startingAssetDisplay">0원</strong>
+            </div>
+            <div class="summary-box">
+              <span class="label">현재 총자산</span>
+              <strong id="currentTotalAsset">0원</strong>
+            </div>
+            <div class="summary-box span-2">
+              <span class="label">시작액 대비 변동 (이번 달 순증감)</span>
+              <strong id="assetDiff">0원</strong>
+            </div>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="cal-head">
+            <button id="prevMonthBtn" class="icon-btn">◀</button>
+            <h3 id="calTitle">2027년 1월</h3>
+            <button id="nextMonthBtn" class="icon-btn">▶</button>
+          </div>
+          <div class="cal-weekdays">
+            <span class="sun">일</span><span>월</span><span>화</span><span>수</span><span>목</span><span>금</span><span class="sat">토</span>
+          </div>
+          <div id="calendarGrid" class="cal-grid"></div>
+        </div>
+      </section>
+
+      <!-- 5. 포트폴리오 -->
+      <section id="page-portfolio" class="page">
+        <div class="card">
+          <h2>포트폴리오</h2>
+          <p class="sub-text">설정에 등록된 자산 종류별 비중입니다.</p>
+          <div class="portfolio-layout">
+            <div id="donutChart" class="donut-chart">
+              <div class="donut-center">
+                <span class="label">자산 합계</span>
+                <strong id="portfolioTotal">0원</strong>
+              </div>
+            </div>
+            <ul id="portfolioLegend" class="legend-list"></ul>
+          </div>
+        </div>
+      </section>
+
+      <!-- 6. 설정 -->
+      <section id="page-settings" class="page">
+        <div class="card">
+          <h2>목표 및 예산 설정</h2>
+          <div class="form-stack">
+            <label>
+              연간 저축 목표액 (원)
+              <input type="number" id="yearlySavingGoalInput" placeholder="예: 12000000" />
+            </label>
+            <label>
+              이번 달 목표 저축액 (원)
+              <input type="number" id="monthlySavingGoalInput" placeholder="예: 1000000" />
+            </label>
+            <label>
+              월 예산 (원)
+              <input type="number" id="monthlyBudgetInput" placeholder="예: 500000" />
+            </label>
+            <button id="saveGoalsBtn" class="btn btn-primary">목표 저장</button>
+          </div>
+        </div>
+
+        <div class="card">
+          <h3>수입/지출 카테고리 설정 (대·중·소)</h3>
+          <div class="form-stack">
+            <div class="row">
+              <select id="catTypeInput">
+                <option value="expense">지출</option>
+                <option value="income">수입</option>
+              </select>
+              <input type="text" id="catMajorInput" placeholder="대분류 (예: 필수지출)" />
+            </div>
+            <div class="row">
+              <input type="text" id="catMidInput" placeholder="중분류 (예: 식비)" />
+              <input type="text" id="catMinorInput" placeholder="소분류 (예: 점심)" />
+            </div>
+            <button id="addCategoryBtn" class="btn btn-primary">카테고리 추가</button>
+          </div>
+          <ul id="categoryList" class="chip-list"></ul>
+        </div>
+
+        <div class="card">
+          <h3>자산 항목 설정</h3>
+          <p class="sub-text">여기에 입력된 총자산 합계가 현자산 탭과 포트폴리오의 기준이 됩니다.</p>
+          <div class="form-stack">
+            <div class="row">
+              <input type="text" id="assetGroupInput" placeholder="분류 (예: 현금, 외화, 포인트)" />
+              <input type="text" id="assetNameInput" placeholder="항목명 (예: 지갑, 엔화현금, 컬쳐랜드)" />
+            </div>
+            <div class="row">
+              <input type="number" id="assetAmountInput" placeholder="현재 금액 (원 환산)" />
+              <button id="addAssetBtn" class="btn btn-primary">자산 추가/수정</button>
+            </div>
+          </div>
+          <ul id="assetItemList" class="entry-list"></ul>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <script type="module" src="app.js"></script>
+</body>
+</html>
