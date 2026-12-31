@@ -92,7 +92,7 @@
           </div>
           <form id="incomeForm" class="entry-form">
             <div class="row">
-              <input type="number" id="incomeAmount" placeholder="금액 (원)" required min="1" />
+              <input type="text" inputmode="numeric" id="incomeAmount" class="money-input" placeholder="금액 (원)" required />
               <input type="text" id="incomeMemo" placeholder="내용 (예: 알바비, 부수입)" required />
             </div>
             <div class="row">
@@ -124,7 +124,7 @@
           </div>
           <form id="expenseForm" class="entry-form">
             <div class="row">
-              <input type="number" id="expenseAmount" placeholder="금액 (원)" required min="1" />
+              <input type="text" inputmode="numeric" id="expenseAmount" class="money-input" placeholder="금액 (원)" required />
               <input type="text" id="expenseMemo" placeholder="내용 (예: 식비, 교통비)" required />
             </div>
             <div class="row">
@@ -181,19 +181,37 @@
         </div>
       </section>
 
-      <!-- 5. 포트폴리오 -->
+      <!-- 5. 포트폴리오 (대분류 + 소분류 2단 도넛) -->
       <section id="page-portfolio" class="page">
         <div class="card">
-          <h2>포트폴리오</h2>
-          <p class="sub-text">설정에 등록된 자산 종류별 비중입니다.</p>
+          <h2>포트폴리오 (대분류 비중)</h2>
+          <p class="sub-text">같은 대분류끼리 합산한 자산 비중입니다. 아래 범례를 누르면 세부 항목을 볼 수 있습니다.</p>
           <div class="portfolio-layout">
-            <div id="donutChart" class="donut-chart">
+            <div id="donutChartGroup" class="donut-chart">
               <div class="donut-center">
-                <span class="label">자산 합계</span>
+                <span class="label">총자산</span>
                 <strong id="portfolioTotal">0원</strong>
               </div>
             </div>
-            <ul id="portfolioLegend" class="legend-list"></ul>
+            <ul id="portfolioGroupLegend" class="legend-list"></ul>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="section-head">
+            <h2>세부 항목 비중</h2>
+            <span id="selectedGroupBadge" class="tag">대분류 선택</span>
+          </div>
+          <p class="sub-text">확인하고 싶은 대분류를 선택하세요.</p>
+          <div id="portfolioGroupTabs" class="tab-chips"></div>
+          <div class="portfolio-layout">
+            <div id="donutChartDetail" class="donut-chart donut-sm">
+              <div class="donut-center center-sm">
+                <span class="label" id="detailGroupLabel">합계</span>
+                <strong id="detailGroupTotal">0원</strong>
+              </div>
+            </div>
+            <ul id="portfolioDetailLegend" class="legend-list"></ul>
           </div>
         </div>
       </section>
@@ -203,19 +221,52 @@
         <div class="card">
           <h2>목표 및 예산 설정</h2>
           <div class="form-stack">
-            <label>
-              연간 저축 목표액 (원)
-              <input type="number" id="yearlySavingGoalInput" placeholder="예: 12000000" />
-            </label>
-            <label>
-              이번 달 목표 저축액 (원)
-              <input type="number" id="monthlySavingGoalInput" placeholder="예: 1000000" />
-            </label>
-            <label>
-              월 예산 (원)
-              <input type="number" id="monthlyBudgetInput" placeholder="예: 500000" />
-            </label>
-            <button id="saveGoalsBtn" class="btn btn-primary">목표 저장</button>
+            <div class="money-field">
+              <div class="field-top">
+                <label for="yearlySavingGoalInput">연간 저축 목표액 (원)</label>
+                <span class="korean-preview" id="yearlySavingPreview">0원</span>
+              </div>
+              <input type="text" inputmode="numeric" id="yearlySavingGoalInput" class="money-input" data-preview="yearlySavingPreview" placeholder="예: 12,000,000" />
+              <div class="quick-btns" data-target="yearlySavingGoalInput">
+                <button type="button" data-add="100000">+10만</button>
+                <button type="button" data-add="1000000">+100만</button>
+                <button type="button" data-add="5000000">+500만</button>
+                <button type="button" data-add="10000000">+1,000만</button>
+                <button type="button" data-reset="true" class="reset-btn">초기화</button>
+              </div>
+            </div>
+
+            <div class="money-field">
+              <div class="field-top">
+                <label for="monthlySavingGoalInput">이번 달 목표 저축액 (원)</label>
+                <span class="korean-preview" id="monthlySavingPreview">0원</span>
+              </div>
+              <input type="text" inputmode="numeric" id="monthlySavingGoalInput" class="money-input" data-preview="monthlySavingPreview" placeholder="예: 1,000,000" />
+              <div class="quick-btns" data-target="monthlySavingGoalInput">
+                <button type="button" data-add="50000">+5만</button>
+                <button type="button" data-add="100000">+10만</button>
+                <button type="button" data-add="500000">+50만</button>
+                <button type="button" data-add="1000000">+100만</button>
+                <button type="button" data-reset="true" class="reset-btn">초기화</button>
+              </div>
+            </div>
+
+            <div class="money-field">
+              <div class="field-top">
+                <label for="monthlyBudgetInput">월 예산 (원)</label>
+                <span class="korean-preview" id="monthlyBudgetPreview">0원</span>
+              </div>
+              <input type="text" inputmode="numeric" id="monthlyBudgetInput" class="money-input" data-preview="monthlyBudgetPreview" placeholder="예: 500,000" />
+              <div class="quick-btns" data-target="monthlyBudgetInput">
+                <button type="button" data-add="50000">+5만</button>
+                <button type="button" data-add="100000">+10만</button>
+                <button type="button" data-add="300000">+30만</button>
+                <button type="button" data-add="500000">+50만</button>
+                <button type="button" data-reset="true" class="reset-btn">초기화</button>
+              </div>
+            </div>
+
+            <button type="button" id="saveGoalsBtn" class="btn btn-primary">목표 저장</button>
           </div>
         </div>
 
@@ -233,22 +284,28 @@
               <input type="text" id="catMidInput" placeholder="중분류 (예: 식비)" />
               <input type="text" id="catMinorInput" placeholder="소분류 (예: 점심)" />
             </div>
-            <button id="addCategoryBtn" class="btn btn-primary">카테고리 추가</button>
+            <button type="button" id="addCategoryBtn" class="btn btn-primary">카테고리 추가</button>
           </div>
           <ul id="categoryList" class="chip-list"></ul>
         </div>
 
         <div class="card">
           <h3>자산 항목 설정</h3>
-          <p class="sub-text">여기에 입력된 총자산 합계가 현자산 탭과 포트폴리오의 기준이 됩니다.</p>
+          <p class="sub-text">같은 분류명(예: 현금화 불가 포인트)으로 여러 항목을 넣으면 포트폴리오에서 자동으로 묶어 계산됩니다.</p>
           <div class="form-stack">
             <div class="row">
-              <input type="text" id="assetGroupInput" placeholder="분류 (예: 현금, 외화, 포인트)" />
-              <input type="text" id="assetNameInput" placeholder="항목명 (예: 지갑, 엔화현금, 컬쳐랜드)" />
+              <input type="text" id="assetGroupInput" placeholder="대분류 (예: 현금, 주식 투자, 현금화 불가 포인트)" />
+              <input type="text" id="assetNameInput" placeholder="항목명 (예: 지갑, 컬쳐랜드, 팔라고 캐시)" />
             </div>
-            <div class="row">
-              <input type="number" id="assetAmountInput" placeholder="현재 금액 (원 환산)" />
-              <button id="addAssetBtn" class="btn btn-primary">자산 추가/수정</button>
+            <div class="money-field">
+              <div class="field-top">
+                <label for="assetAmountInput">현재 금액 (원 환산)</label>
+                <span class="korean-preview" id="assetAmountPreview">0원</span>
+              </div>
+              <div class="row">
+                <input type="text" inputmode="numeric" id="assetAmountInput" class="money-input" data-preview="assetAmountPreview" placeholder="예: 150,000" />
+                <button type="button" id="addAssetBtn" class="btn btn-primary" style="flex:0 0 auto; padding:0 18px;">자산 추가/수정</button>
+              </div>
             </div>
           </div>
           <ul id="assetItemList" class="entry-list"></ul>
@@ -256,6 +313,9 @@
       </section>
     </main>
   </div>
+
+  <!-- 토스트 알림 -->
+  <div id="toast" class="toast"></div>
 
   <script type="module" src="app.js"></script>
 </body>

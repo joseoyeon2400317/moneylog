@@ -1,14 +1,14 @@
 import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
 import { getFirestore, doc, setDoc, onSnapshot } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
 
-// 기존 AllDayLog에서 쓰시던 firebaseConfig 값으로 교체하세요!
+// 기존에 쓰시던 firebaseConfig 값 그대로 붙여넣으세요!
 const firebaseConfig = {
-  apiKey: "AIzaSyDzVbR5TgezWkwBbZivgvOGPqwxX75KhfA",
-  authDomain: "moneylog-e1397.firebaseapp.com",
-  projectId: "moneylog-e1397",
-  storageBucket: "moneylog-e1397.firebasestorage.app",
-  messagingSenderId: "143999776847",
-  appId: "1:143999776847:web:6eedd6c7b55cb17b42d23a"
+  apiKey: "YOUR_API_KEY",
+  authDomain: "YOUR_AUTH_DOMAIN",
+  projectId: "YOUR_PROJECT_ID",
+  storageBucket: "YOUR_STORAGE_BUCKET",
+  messagingSenderId: "YOUR_MESSAGING_SENDER_ID",
+  appId: "YOUR_APP_ID"
 };
 
 const app = initializeApp(firebaseConfig);
@@ -38,8 +38,78 @@ let state = {
 
 let calYear = new Date().getFullYear();
 let calMonth = new Date().getMonth();
+let selectedPortfolioGroup = "";
 
-const fmt = (n) => Number(n || 0).toLocaleString("ko-KR") + "원";
+const COLORS = ["#4a6fa5", "#c85a5a", "#5f9e8f", "#d4a657", "#7e6fa8", "#c98263", "#5b9aa9", "#7b8a97"];
+
+// ===== 금액 유틸 =====
+const parseMoney = (val) => Number(String(val ?? "").replace(/[^0-9]/g, "")) || 0;
+const fmtNum = (n) => Number(n || 0).toLocaleString("ko-KR");
+const fmt = (n) => `${fmtNum(n)}원`;
+
+function toKoreanMoney(num) {
+  const n = Math.floor(Number(num) || 0);
+  if (n <= 0) return "0원";
+  const eok = Math.floor(n / 100000000);
+  const man = Math.floor((n % 100000000) / 10000);
+  const rest = n % 10000;
+  const parts = [];
+  if (eok) parts.push(`${fmtNum(eok)}억`);
+  if (man) parts.push(`${fmtNum(man)}만`);
+  if (rest) parts.push(`${fmtNum(rest)}`);
+  return parts.join(" ") + "원";
+}
+
+function setMoneyInputValue(inputEl, num) {
+  const clean = Math.max(0, Math.floor(Number(num) || 0));
+  inputEl.value = clean > 0 ? fmtNum(clean) : "";
+  const previewId = inputEl.dataset.preview;
+  if (previewId) {
+    const pEl = document.getElementById(previewId);
+    if (pEl) pEl.textContent = toKoreanMoney(clean);
+  }
+}
+
+// 모든 금액 입력칸 자동 쉼표 적용
+document.querySelectorAll(".money-input").forEach((inp) => {
+  inp.addEventListener("input", () => {
+    const num = parseMoney(inp.value);
+    inp.value = num > 0 ? fmtNum(num) : "";
+    const previewId = inp.dataset.preview;
+    if (previewId) {
+      const pEl = document.getElementById(previewId);
+      if (pEl) pEl.textContent = toKoreanMoney(num);
+    }
+  });
+});
+
+// 단위 빠른 추가/초기화 버튼
+document.querySelectorAll(".quick-btns").forEach((group) => {
+  const targetInput = document.getElementById(group.dataset.target);
+  if (!targetInput) return;
+  group.querySelectorAll("button").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      if (btn.dataset.reset) {
+        setMoneyInputValue(targetInput, 0);
+      } else {
+        const add = Number(btn.dataset.add || 0);
+        setMoneyInputValue(targetInput, parseMoney(targetInput.value) + add);
+      }
+    });
+  });
+});
+
+// 토스트 알림
+let toastTimer;
+function showToast(msg) {
+  const el = document.getElementById("toast");
+  if (!el) return;
+  el.textContent = msg;
+  el.classList.add("show");
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => el.classList.remove("show"), 2000);
+}
+
 const todayStr = () => {
   const d = new Date();
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
@@ -56,14 +126,17 @@ function setSyncText(txt) {
   if (b) b.textContent = txt;
 }
 
-async function saveState() {
+async function saveState(successMsg) {
   state.lastUpdated = new Date().toLocaleString("ko-KR");
+  renderAll();
   try {
     await setDoc(DOC_REF, state);
     setSyncText("저장됨");
+    if (successMsg) showToast(successMsg);
   } catch (e) {
-    console.error(e);
+    console.error("Firestore 저장 오류:", e);
     setSyncText("저장 오류");
+    showToast("Firebase 저장 오류 (콘솔 확인)");
   }
 }
 
@@ -121,8 +194,10 @@ function fillCatSelects(type) {
 function bindEntryForm(type) {
   document.getElementById(`${type}Form`).addEventListener("submit", async (e) => {
     e.preventDefault();
-    const amount = Number(document.getElementById(`${type}Amount`).value);
+    const amount = parseMoney(document.getElementById(`${type}Amount`).value);
     const memo = document.getElementById(`${type}Memo`).value.trim();
+    if (amount <= 0) { showToast("금액을 입력해 주세요."); return; }
+    if (!memo) { showToast("내용을 입력해 주세요."); return; }
     const auto = document.getElementById(`${type}AutoTime`).checked;
     const time = auto ? nowTimeStr() : (document.getElementById(`${type}ManualTime`).value || nowTimeStr());
 
@@ -141,7 +216,7 @@ function bindEntryForm(type) {
     e.target.reset();
     document.getElementById(`${type}AutoTime`).checked = true;
     document.getElementById(`${type}ManualTime`).disabled = true;
-    await saveState();
+    await saveState(type === "income" ? "수입이 추가되었습니다." : "지출이 추가되었습니다.");
   });
 }
 bindEntryForm("income");
@@ -149,49 +224,85 @@ bindEntryForm("expense");
 
 window.deleteEntry = async (id) => {
   state.entries = state.entries.filter((e) => e.id !== id);
-  await saveState();
+  await saveState("내역이 삭제되었습니다.");
 };
 
+// 목표 저장
 document.getElementById("saveGoalsBtn").addEventListener("click", async () => {
-  state.goals.yearlySaving = Number(document.getElementById("yearlySavingGoalInput").value || 0);
-  state.goals.monthlySaving = Number(document.getElementById("monthlySavingGoalInput").value || 0);
-  state.goals.monthlyBudget = Number(document.getElementById("monthlyBudgetInput").value || 0);
-  await saveState();
+  state.goals.yearlySaving = parseMoney(document.getElementById("yearlySavingGoalInput").value);
+  state.goals.monthlySaving = parseMoney(document.getElementById("monthlySavingGoalInput").value);
+  state.goals.monthlyBudget = parseMoney(document.getElementById("monthlyBudgetInput").value);
+  await saveState("목표와 예산이 저장되었습니다.");
 });
 
+// 카테고리 추가/삭제
 document.getElementById("addCategoryBtn").addEventListener("click", async () => {
   const type = document.getElementById("catTypeInput").value;
   const major = document.getElementById("catMajorInput").value.trim();
   const mid = document.getElementById("catMidInput").value.trim();
   const minor = document.getElementById("catMinorInput").value.trim();
-  if (!major || !mid || !minor) return;
+  if (!major || !mid || !minor) {
+    showToast("대·중·소 분류를 모두 입력해 주세요.");
+    return;
+  }
   state.categories.push({ type, major, mid, minor });
   document.getElementById("catMajorInput").value = "";
   document.getElementById("catMidInput").value = "";
   document.getElementById("catMinorInput").value = "";
-  await saveState();
+  await saveState("카테고리가 추가되었습니다.");
 });
 window.deleteCategory = async (idx) => {
   state.categories.splice(idx, 1);
-  await saveState();
+  await saveState("카테고리가 삭제되었습니다.");
 };
 
+// 자산 추가/수정 (버그 수정 및 토스트 피드백 추가)
 document.getElementById("addAssetBtn").addEventListener("click", async () => {
-  const group = document.getElementById("assetGroupInput").value.trim();
-  const name = document.getElementById("assetNameInput").value.trim();
-  const amount = Number(document.getElementById("assetAmountInput").value || 0);
-  if (!group || !name) return;
+  const groupEl = document.getElementById("assetGroupInput");
+  const nameEl = document.getElementById("assetNameInput");
+  const amountEl = document.getElementById("assetAmountInput");
+
+  const group = groupEl.value.trim();
+  const name = nameEl.value.trim();
+  const amount = parseMoney(amountEl.value);
+
+  if (!group || !name) {
+    showToast("대분류와 항목명을 모두 입력해 주세요.");
+    return;
+  }
+
   const existing = state.assets.find((a) => a.group === group && a.name === name);
-  if (existing) existing.amount = amount;
-  else state.assets.push({ group, name, amount });
-  document.getElementById("assetGroupInput").value = "";
-  document.getElementById("assetNameInput").value = "";
-  document.getElementById("assetAmountInput").value = "";
-  await saveState();
+  const isEdit = Boolean(existing);
+  if (existing) {
+    existing.amount = amount;
+  } else {
+    state.assets.push({ group, name, amount });
+  }
+
+  groupEl.value = "";
+  nameEl.value = "";
+  setMoneyInputValue(amountEl, 0);
+  await saveState(isEdit ? `"${name}" 금액이 수정되었습니다.` : `"${name}" 자산이 추가되었습니다.`);
 });
+
+window.editAsset = (idx) => {
+  const a = state.assets[idx];
+  if (!a) return;
+  document.getElementById("assetGroupInput").value = a.group;
+  document.getElementById("assetNameInput").value = a.name;
+  setMoneyInputValue(document.getElementById("assetAmountInput"), a.amount);
+  document.getElementById("assetAmountInput").focus();
+  showToast(`"${a.name}" 정보를 불러왔습니다. 금액 수정 후 버튼을 누르세요.`);
+};
+
 window.deleteAsset = async (idx) => {
   state.assets.splice(idx, 1);
-  await saveState();
+  await saveState("자산 항목이 삭제되었습니다.");
+};
+
+window.selectPortfolioGroup = (group) => {
+  selectedPortfolioGroup = group;
+  renderPortfolio();
 };
 
 document.getElementById("prevMonthBtn").addEventListener("click", () => {
@@ -264,7 +375,7 @@ function renderLists() {
             <strong>${e.memo}</strong>
             <div class="entry-meta">${e.time} · ${e.major} > ${e.mid} > ${e.minor}</div>
           </div>
-          <div>
+          <div class="item-actions">
             <strong class="${type === "income" ? "text-income" : "text-expense"}">${fmt(e.amount)}</strong>
             <button class="del-btn" onclick="deleteEntry('${e.id}')">×</button>
           </div>
@@ -290,29 +401,23 @@ function renderCalendar() {
     html += `
       <div class="cal-cell ${ds === today ? "today" : ""}">
         <span>${d}</span>
-        ${inc ? `<span class="cal-inc">+${inc.toLocaleString()}</span>` : ""}
-        ${exp ? `<span class="cal-exp">-${exp.toLocaleString()}</span>` : ""}
+        ${inc ? `<span class="cal-inc">+${fmtNum(inc)}</span>` : ""}
+        ${exp ? `<span class="cal-exp">-${fmtNum(exp)}</span>` : ""}
       </div>`;
   }
   grid.innerHTML = html;
 
-  // 전월 말일(28·29·30·31일) 자동 계산
   const now = new Date();
-  const prevMonthEnd = new Date(now.getFullYear(), now.getMonth(), 0); // 전월 마지막 날
+  const prevMonthEnd = new Date(now.getFullYear(), now.getMonth(), 0);
   const prevEndStr = `${prevMonthEnd.getFullYear()}-${String(prevMonthEnd.getMonth() + 1).padStart(2, "0")}-${String(prevMonthEnd.getDate()).padStart(2, "0")}`;
 
   document.getElementById("prevMonthEndLabel").textContent =
     `시작액 (${prevMonthEnd.getMonth() + 1}월 ${prevMonthEnd.getDate()}일 말 기준)`;
 
-  // 설정에 입력된 자산 합계
-  const baseAssetsSum = state.assets.reduce((s, a) => s + a.amount, 0);
-
-  // 전월 말일까지의 누적 순흐름(수입 - 지출)
+  const baseAssetsSum = state.assets.reduce((s, a) => s + Number(a.amount || 0), 0);
   const flowUntilPrevMonthEnd = state.entries
     .filter((e) => e.date <= prevEndStr)
     .reduce((s, e) => s + (e.type === "income" ? e.amount : -e.amount), 0);
-
-  // 이번 달(전월 말일 이후 ~ 오늘)의 순흐름
   const thisMonthFlow = state.entries
     .filter((e) => e.date > prevEndStr && e.date <= today)
     .reduce((s, e) => s + (e.type === "income" ? e.amount : -e.amount), 0);
@@ -329,39 +434,110 @@ function renderCalendar() {
 }
 
 function renderPortfolio() {
-  const colors = ["#4a6fa5", "#c85a5a", "#5f9e8f", "#d4a657", "#7e6fa8", "#c98263", "#5b9aa9"];
-  const total = state.assets.reduce((s, a) => s + a.amount, 0);
+  // 1) 대분류별 합산
+  const groupMap = {};
+  state.assets.forEach((a) => {
+    const g = (a.group || "기타").trim();
+    groupMap[g] = (groupMap[g] || 0) + Number(a.amount || 0);
+  });
+
+  const groups = Object.entries(groupMap).sort((a, b) => b[1] - a[1]);
+  const total = groups.reduce((s, [, v]) => s + v, 0);
   document.getElementById("portfolioTotal").textContent = fmt(total);
 
+  if (!selectedPortfolioGroup || !(selectedPortfolioGroup in groupMap)) {
+    selectedPortfolioGroup = groups.length ? groups[0][0] : "";
+  }
+
+  // 상단 도넛 (대분류)
+  const groupChartEl = document.getElementById("donutChartGroup");
+  const groupLegendEl = document.getElementById("portfolioGroupLegend");
+
   if (total <= 0) {
-    document.getElementById("donutChart").style.background = "conic-gradient(#e6e9ed 0deg 360deg)";
-    document.getElementById("portfolioLegend").innerHTML = `<li class="sub-text">설정에서 자산 금액을 입력해 주세요.</li>`;
+    groupChartEl.style.background = "conic-gradient(#e6e9ed 0deg 360deg)";
+    groupLegendEl.innerHTML = `<li class="sub-text">설정에서 자산 금액을 입력해 주세요.</li>`;
+  } else {
+    let accDeg = 0;
+    const grad = [];
+    const legend = [];
+    groups.forEach(([groupName, sum], i) => {
+      if (sum <= 0) return;
+      const pct = (sum / total) * 100;
+      const deg = (sum / total) * 360;
+      const c = COLORS[i % COLORS.length];
+      grad.push(`${c} ${accDeg}deg ${accDeg + deg}deg`);
+      accDeg += deg;
+      legend.push(`
+        <li class="legend-item clickable ${selectedPortfolioGroup === groupName ? "active" : ""}" onclick="selectPortfolioGroup('${groupName.replace(/'/g, "\\'")}')">
+          <span><i class="dot" style="background:${c}"></i><strong>${groupName}</strong></span>
+          <strong>${pct.toFixed(1)}% (${fmt(sum)})</strong>
+        </li>`);
+    });
+    groupChartEl.style.background = `conic-gradient(${grad.join(",")})`;
+    groupLegendEl.innerHTML = legend.join("");
+  }
+
+  // 2) 하단 탭 + 도넛 (선택한 대분류 내 세부 항목)
+  const tabsEl = document.getElementById("portfolioGroupTabs");
+  const badgeEl = document.getElementById("selectedGroupBadge");
+  const detailChartEl = document.getElementById("donutChartDetail");
+  const detailLegendEl = document.getElementById("portfolioDetailLegend");
+  const detailTotalEl = document.getElementById("detailGroupTotal");
+  const detailLabelEl = document.getElementById("detailGroupLabel");
+
+  tabsEl.innerHTML = groups.map(([groupName]) => `
+    <button type="button" class="tab-chip ${selectedPortfolioGroup === groupName ? "active" : ""}" onclick="selectPortfolioGroup('${groupName.replace(/'/g, "\\'")}')">${groupName}</button>
+  `).join("");
+
+  if (!selectedPortfolioGroup) {
+    badgeEl.textContent = "선택 없음";
+    detailLabelEl.textContent = "합계";
+    detailTotalEl.textContent = "0원";
+    detailChartEl.style.background = "conic-gradient(#e6e9ed 0deg 360deg)";
+    detailLegendEl.innerHTML = `<li class="sub-text">표시할 자산 대분류가 없습니다.</li>`;
     return;
   }
 
-  let accDeg = 0;
-  const grad = [];
-  const legend = [];
-  state.assets.forEach((a, i) => {
-    const pct = (a.amount / total) * 100;
-    const deg = (a.amount / total) * 360;
-    const c = colors[i % colors.length];
-    grad.push(`${c} ${accDeg}deg ${accDeg + deg}deg`);
-    accDeg += deg;
-    legend.push(`
+  badgeEl.textContent = selectedPortfolioGroup;
+  detailLabelEl.textContent = selectedPortfolioGroup;
+
+  const subItems = state.assets
+    .filter((a) => (a.group || "기타").trim() === selectedPortfolioGroup)
+    .sort((a, b) => Number(b.amount || 0) - Number(a.amount || 0));
+  const subTotal = subItems.reduce((s, a) => s + Number(a.amount || 0), 0);
+  detailTotalEl.textContent = fmt(subTotal);
+
+  if (subTotal <= 0) {
+    detailChartEl.style.background = "conic-gradient(#e6e9ed 0deg 360deg)";
+    detailLegendEl.innerHTML = `<li class="sub-text">해당 대분류에 등록된 금액이 없습니다.</li>`;
+    return;
+  }
+
+  let subDeg = 0;
+  const subGrad = [];
+  const subLegend = [];
+  subItems.forEach((a, i) => {
+    const amt = Number(a.amount || 0);
+    if (amt <= 0) return;
+    const pct = (amt / subTotal) * 100;
+    const deg = (amt / subTotal) * 360;
+    const c = COLORS[(i + 2) % COLORS.length];
+    subGrad.push(`${c} ${subDeg}deg ${subDeg + deg}deg`);
+    subDeg += deg;
+    subLegend.push(`
       <li class="legend-item">
-        <span><i class="dot" style="background:${c}"></i>${a.group} - ${a.name}</span>
-        <strong>${pct.toFixed(1)}% (${fmt(a.amount)})</strong>
+        <span><i class="dot" style="background:${c}"></i>${a.name}</span>
+        <strong>${pct.toFixed(1)}% (${fmt(amt)})</strong>
       </li>`);
   });
-  document.getElementById("donutChart").style.background = `conic-gradient(${grad.join(",")})`;
-  document.getElementById("portfolioLegend").innerHTML = legend.join("");
+  detailChartEl.style.background = `conic-gradient(${subGrad.join(",")})`;
+  detailLegendEl.innerHTML = subLegend.join("");
 }
 
 function renderSettings() {
-  document.getElementById("yearlySavingGoalInput").value = state.goals.yearlySaving;
-  document.getElementById("monthlySavingGoalInput").value = state.goals.monthlySaving;
-  document.getElementById("monthlyBudgetInput").value = state.goals.monthlyBudget;
+  setMoneyInputValue(document.getElementById("yearlySavingGoalInput"), state.goals.yearlySaving);
+  setMoneyInputValue(document.getElementById("monthlySavingGoalInput"), state.goals.monthlySaving);
+  setMoneyInputValue(document.getElementById("monthlyBudgetInput"), state.goals.monthlyBudget);
 
   document.getElementById("categoryList").innerHTML = state.categories.map((c, idx) => `
     <li class="chip">
@@ -369,11 +545,17 @@ function renderSettings() {
       <button class="del-btn" onclick="deleteCategory(${idx})">×</button>
     </li>`).join("");
 
-  document.getElementById("assetItemList").innerHTML = state.assets.map((a, idx) => `
-    <li class="entry-item">
-      <span><strong>${a.group}</strong> - ${a.name}</span>
-      <span>${fmt(a.amount)} <button class="del-btn" onclick="deleteAsset(${idx})">×</button></span>
-    </li>`).join("");
+  document.getElementById("assetItemList").innerHTML = state.assets.length
+    ? state.assets.map((a, idx) => `
+      <li class="entry-item">
+        <span><strong>${a.group}</strong> - ${a.name}</span>
+        <div class="item-actions">
+          <strong>${fmt(a.amount)}</strong>
+          <button type="button" class="edit-btn" onclick="editAsset(${idx})">수정</button>
+          <button type="button" class="del-btn" onclick="deleteAsset(${idx})">×</button>
+        </div>
+      </li>`).join("")
+    : `<li class="sub-text">등록된 자산 항목이 없습니다.</li>`;
 }
 
 function renderAll() {
