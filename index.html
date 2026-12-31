@@ -20,11 +20,11 @@
         <button class="nav-btn" data-target="page-expense">오늘지출</button>
         <button class="nav-btn" data-target="page-asset">현자산</button>
         <button class="nav-btn" data-target="page-portfolio">포트폴리오</button>
+        <button class="nav-btn" data-target="page-snapshot">월말기록</button>
         <button class="nav-btn" data-target="page-settings">설정</button>
       </div>
     </nav>
 
-    <!-- 모바일 전용 상단 헤더 -->
     <header class="mobile-header">
       <h1>머니로그</h1>
       <span id="syncStatusMobile" class="sync-badge">연결 중...</span>
@@ -55,9 +55,7 @@
 
         <div class="card">
           <h3>오늘의 저축 미션 (어제 기준)</h3>
-          <p class="sub-text" id="savingFormulaDesc">
-            (연간 남은 저축액 ÷ 2027년 남은 일수)
-          </p>
+          <p class="sub-text" id="savingFormulaDesc">(연간 남은 저축액 ÷ 2027년 남은 일수)</p>
           <div class="mission-row">
             <div>
               <span class="label">오늘 저축해야 할 금액</span>
@@ -151,7 +149,7 @@
       <section id="page-asset" class="page">
         <div class="card">
           <h2>현자산</h2>
-          <p class="sub-text" id="assetBaseDateDesc">시작액은 설정에 입력된 자산을 기준으로 전월 말일까지 자동 계산됩니다.</p>
+          <p class="sub-text">시작액은 설정에 입력된 자산을 기준으로 전월 말일까지 자동 계산됩니다.</p>
           <div class="summary-grid asset-summary-grid">
             <div class="summary-box">
               <span class="label" id="prevMonthEndLabel">시작액 (전월 말일 기준)</span>
@@ -181,7 +179,7 @@
         </div>
       </section>
 
-      <!-- 5. 포트폴리오 (대분류 + 소분류 2단 도넛) -->
+      <!-- 5. 포트폴리오 -->
       <section id="page-portfolio" class="page">
         <div class="card">
           <h2>포트폴리오 (대분류 비중)</h2>
@@ -216,11 +214,60 @@
         </div>
       </section>
 
-      <!-- 6. 설정 -->
+      <!-- 6. 월말기록 (스냅샷 & 동향) -->
+      <section id="page-snapshot" class="page">
+        <div class="card">
+          <h2>월말 자산 기록</h2>
+          <p class="sub-text">2026-12-31 시작 기록부터 매월 말일 기준으로 총자산과 대분류·소분류별 금액을 저장합니다.</p>
+          <div class="form-stack">
+            <div class="row">
+              <input type="date" id="snapshotDateInput" />
+              <button type="button" id="saveSnapshotBtn" class="btn btn-primary" style="flex:0 0 auto; padding:0 16px;">현재 자산으로 기록 저장</button>
+            </div>
+            <div class="summary-box">
+              <span class="label">저장될 현재 총자산</span>
+              <strong id="snapshotCurrentPreview">0원</strong>
+            </div>
+          </div>
+        </div>
+
+        <div class="card">
+          <h3>총자산 추이</h3>
+          <div id="trendChartWrap" class="trend-chart-wrap">
+            <p class="sub-text">2개 이상의 월말 기록이 쌓이면 추이 그래프가 표시됩니다.</p>
+          </div>
+        </div>
+
+        <div class="card">
+          <h3>월말 기록 목록</h3>
+          <p class="sub-text">항목을 누르면 당시 대분류·소분류별 금액을 확인할 수 있습니다.</p>
+          <ul id="snapshotList" class="entry-list"></ul>
+        </div>
+      </section>
+
+      <!-- 7. 설정 -->
       <section id="page-settings" class="page">
         <div class="card">
           <h2>목표 및 예산 설정</h2>
           <div class="form-stack">
+            <!-- 올해 말 총 목표 - 현재 총자산 자동계산기 -->
+            <div class="auto-calc-box">
+              <div class="field-top">
+                <label for="yearEndTargetInput">올해 말 총 목표 자산 (자동계산용)</label>
+                <span class="korean-preview" id="yearEndTargetPreview">0원</span>
+              </div>
+              <input type="text" inputmode="numeric" id="yearEndTargetInput" class="money-input" data-preview="yearEndTargetPreview" placeholder="예: 70,000,000" />
+              <div class="quick-btns" data-target="yearEndTargetInput">
+                <button type="button" data-add="1000000">+100만</button>
+                <button type="button" data-add="10000000">+1,000만</button>
+                <button type="button" data-reset="true" class="reset-btn">초기화</button>
+              </div>
+              <div class="calc-result-row">
+                <span id="autoCalcFormula" class="sub-text">총 목표 - 현재 총자산 = 0원</span>
+                <button type="button" id="applyAutoGoalBtn" class="edit-btn">연간 목표에 적용</button>
+              </div>
+            </div>
+
             <div class="money-field">
               <div class="field-top">
                 <label for="yearlySavingGoalInput">연간 저축 목표액 (원)</label>
@@ -290,20 +337,43 @@
         </div>
 
         <div class="card">
-          <h3>자산 항목 설정</h3>
-          <p class="sub-text">같은 분류명(예: 현금화 불가 포인트)으로 여러 항목을 넣으면 포트폴리오에서 자동으로 묶어 계산됩니다.</p>
+          <h3>자산 단위 및 기본 시세 관리</h3>
+          <p class="sub-text">원화 외에 엔화(JP¥), 달러(US$), 금(돈(금)) 등 원하는 단위를 추가하고 1단위당 원화 시세를 입력하세요.</p>
           <div class="form-stack">
             <div class="row">
-              <input type="text" id="assetGroupInput" placeholder="대분류 (예: 현금, 주식 투자, 현금화 불가 포인트)" />
-              <input type="text" id="assetNameInput" placeholder="항목명 (예: 지갑, 컬쳐랜드, 팔라고 캐시)" />
+              <input type="text" id="unitNameInput" placeholder="단위명 (예: JP¥, US$, 돈(금))" />
+              <input type="text" inputmode="decimal" id="unitRateInput" placeholder="1단위당 원화 시세 (예: 9.2)" />
+            </div>
+            <div class="row">
+              <select id="unitPosSelect">
+                <option value="suffix">숫자 뒤에 표기 (예: 10돈(금))</option>
+                <option value="prefix">숫자 앞에 표기 (예: JP¥ 3)</option>
+              </select>
+              <button type="button" id="addUnitBtn" class="btn btn-primary" style="flex:0 0 auto; padding:0 18px;">단위 추가/수정</button>
+            </div>
+          </div>
+          <ul id="unitList" class="entry-list"></ul>
+        </div>
+
+        <div class="card">
+          <h3>자산 항목 설정</h3>
+          <p class="sub-text">단위를 선택하면 기본 시세가 자동 입력되며, 입력 당시 시세로 직접 수정할 수 있습니다.</p>
+          <div class="form-stack">
+            <div class="row">
+              <input type="text" id="assetGroupInput" placeholder="대분류 (예: 현금, 외화, 금)" />
+              <input type="text" id="assetNameInput" placeholder="항목명 (예: 지갑, 엔화현금, 골드바)" />
+            </div>
+            <div class="row">
+              <select id="assetUnitSelect"></select>
+              <input type="text" inputmode="decimal" id="assetQtyInput" placeholder="수량 (예: 15000 또는 10)" />
             </div>
             <div class="money-field">
               <div class="field-top">
-                <label for="assetAmountInput">현재 금액 (원 환산)</label>
-                <span class="korean-preview" id="assetAmountPreview">0원</span>
+                <label for="assetRateInput">입력 당시 시세 (1단위당 원)</label>
+                <span class="korean-preview" id="assetCalcPreview">환산: 0원</span>
               </div>
               <div class="row">
-                <input type="text" inputmode="numeric" id="assetAmountInput" class="money-input" data-preview="assetAmountPreview" placeholder="예: 150,000" />
+                <input type="text" inputmode="decimal" id="assetRateInput" placeholder="1단위당 원화 시세" />
                 <button type="button" id="addAssetBtn" class="btn btn-primary" style="flex:0 0 auto; padding:0 18px;">자산 추가/수정</button>
               </div>
             </div>
@@ -314,9 +384,7 @@
     </main>
   </div>
 
-  <!-- 토스트 알림 -->
   <div id="toast" class="toast"></div>
-
   <script type="module" src="app.js"></script>
 </body>
 </html>
