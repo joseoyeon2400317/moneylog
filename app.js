@@ -3,12 +3,12 @@ import { getFirestore, doc, setDoc, onSnapshot } from "https://www.gstatic.com/f
 
 // 기존에 쓰시던 firebaseConfig 값 그대로 붙여넣으세요!
 const firebaseConfig = {
-  apiKey: "YOUR_API_KEY",
-  authDomain: "YOUR_AUTH_DOMAIN",
-  projectId: "YOUR_PROJECT_ID",
-  storageBucket: "YOUR_STORAGE_BUCKET",
-  messagingSenderId: "YOUR_MESSAGING_SENDER_ID",
-  appId: "YOUR_APP_ID"
+  apiKey: "AIzaSyDzVbR5TgezWkwBbZivgvOGPqwxX75KhfA",
+  authDomain: "moneylog-e1397.firebaseapp.com",
+  projectId: "moneylog-e1397",
+  storageBucket: "moneylog-e1397.firebasestorage.app",
+  messagingSenderId: "143999776847",
+  appId: "1:143999776847:web:6eedd6c7b55cb17b42d23a"
 };
 
 const app = initializeApp(firebaseConfig);
