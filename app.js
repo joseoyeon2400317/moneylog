@@ -17,6 +17,7 @@ const DOC_REF = doc(db, "moneyLog", "main");
 
 const DEFAULT_UNITS = [
   { name: "원", rate: 1, pos: "suffix" },
+  { name: "P", rate: 1, pos: "suffix" },
   { name: "JP¥", rate: 9.2, pos: "prefix" },
   { name: "US$", rate: 1400, pos: "prefix" },
   { name: "돈(금)", rate: 500000, pos: "suffix" }
@@ -72,6 +73,7 @@ function formatUnitQty(qty, unitName) {
 
 function formatUnitRate(rate, unitName) {
   if (unitName === "원") return "1원 기준";
+  if (unitName === "P") return `1P = ${fmtNum(rate)}원`;
   return `1${unitName} = ${fmtNum(rate)}원`;
 }
 
@@ -162,6 +164,7 @@ document.getElementById("assetUnitSelect").addEventListener("change", (e) => {
 
 function normalizeState() {
   if (!Array.isArray(state.units) || !state.units.length) state.units = [...DEFAULT_UNITS];
+
   // 구버전 단위명 자동 매핑
   state.units = state.units.map((u) => {
     if (u.name === "엔") return { ...u, name: "JP¥", pos: "prefix" };
@@ -169,12 +172,18 @@ function normalizeState() {
     if (u.name === "금 1돈") return { ...u, name: "돈(금)", pos: "suffix" };
     return { ...u, pos: u.pos || (u.name === "JP¥" || u.name === "US$" ? "prefix" : "suffix") };
   });
+
+  // 기존 Firestore 데이터에 P(포인트) 단위가 없으면 자동 추가
+  if (!state.units.some((u) => u.name === "P")) {
+    state.units.splice(1, 0, { name: "P", rate: 1, pos: "suffix" });
+  }
+
   state.assets = (state.assets || []).map((a) => {
     let unit = a.unit || "원";
     if (unit === "엔") unit = "JP¥";
     if (unit === "달러") unit = "US$";
     if (unit === "금 1돈") unit = "돈(금)";
-    const rate = Number(a.rate ?? (unit === "원" ? 1 : (state.units.find((u) => u.name === unit)?.rate || 1)));
+    const rate = Number(a.rate ?? (unit === "원" || unit === "P" ? 1 : (state.units.find((u) => u.name === unit)?.rate || 1)));
     const qty = a.qty !== undefined ? Number(a.qty) : (rate > 0 ? Number(a.amount || 0) / rate : 0);
     const amount = Math.round(qty * rate);
     return { ...a, unit, qty, rate, amount };
@@ -812,22 +821,49 @@ function renderSettings() {
       </div>
     </li>`).join("");
 
-  document.getElementById("assetItemList").innerHTML = state.assets.length
-    ? state.assets.map((a, idx) => `
-      <li class="entry-item">
-        <div>
-          <strong>${a.group}</strong> - ${a.name}
-          <div class="entry-meta">
-            ${formatUnitQty(a.qty, a.unit)} (${formatUnitRate(a.rate, a.unit)})
+  const assetListEl = document.getElementById("assetItemList");
+  if (!state.assets.length) {
+    assetListEl.innerHTML = `<li class="sub-text">등록된 자산 항목이 없습니다.</li>`;
+  } else {
+    // 대분류별로 묶기 (원본 idx 보존해서 수정/삭제 정상 동작)
+    const grouped = {};
+    state.assets.forEach((a, idx) => {
+      const g = (a.group || "기타").trim();
+      if (!grouped[g]) grouped[g] = [];
+      grouped[g].push({ item: a, idx });
+    });
+
+    // 대분류 이름순 정렬
+    const sortedGroups = Object.keys(grouped).sort((a, b) => a.localeCompare(b, "ko"));
+
+    assetListEl.innerHTML = sortedGroups.map((groupName) => {
+      const entries = grouped[groupName];
+      const groupSum = entries.reduce((s, { item }) => s + Number(item.amount || 0), 0);
+      const itemsHtml = entries.map(({ item: a, idx }) => `
+        <li class="entry-item" style="margin-bottom:6px;">
+          <div>
+            <strong>${a.name}</strong>
+            <div class="entry-meta">
+              ${formatUnitQty(a.qty, a.unit)} (${formatUnitRate(a.rate, a.unit)})
+            </div>
           </div>
-        </div>
-        <div class="item-actions">
-          <strong>${fmt(a.amount)}</strong>
-          <button type="button" class="edit-btn" onclick="editAsset(${idx})">수정</button>
-          <button class="del-btn" onclick="deleteAsset(${idx})">×</button>
-        </div>
-      </li>`).join("")
-    : `<li class="sub-text">등록된 자산 항목이 없습니다.</li>`;
+          <div class="item-actions">
+            <strong>${fmt(a.amount)}</strong>
+            <button type="button" class="edit-btn" onclick="editAsset(${idx})">수정</button>
+            <button type="button" class="del-btn" onclick="deleteAsset(${idx})">×</button>
+          </div>
+        </li>`).join("");
+
+      return `
+        <li class="asset-group-block" style="list-style:none;">
+          <div class="asset-group-header">
+            <span>${groupName}</span>
+            <span class="group-sum">${fmt(groupSum)}</span>
+          </div>
+          <ul class="entry-list" style="margin-top:0;">${itemsHtml}</ul>
+        </li>`;
+    }).join("");
+  }
 }
 
 function renderAll() {
